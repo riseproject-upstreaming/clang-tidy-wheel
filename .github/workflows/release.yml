@@ -1,6 +1,7 @@
 name: Build + Release Wheels
 
 on:
+  pull_request:
   push:
     tags:
       - 'v?[0-9]+.[0-9]+.[0-9]+'
@@ -24,8 +25,10 @@ jobs:
   build-wheels:
     name: "Build wheels on ${{ matrix.os }} :: platform=${{ matrix.platform }} arch=${{ matrix.arch }}"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'ubuntu-24.04-riscv' && 1080 || 360 }}
 
     strategy:
+      fail-fast: false
       matrix:
         include:
           # Linux
@@ -52,6 +55,12 @@ jobs:
           - os: ubuntu-24.04-arm
             platform: "musllinux"
             arch: "armv7l"
+          - os: ubuntu-24.04-riscv
+            platform: "manylinux"
+            arch: "riscv64"
+          - os: ubuntu-24.04-riscv
+            platform: "musllinux"
+            arch: "riscv64"
           # Windows
           - os: windows-latest
             platform: "win"
@@ -59,13 +68,6 @@ jobs:
           - os: windows-latest
             platform: "win"
             arch: "x86"
-          # macOS
-          - os: macos-15-intel
-            platform: "macos"
-            arch: "x86_64"
-          - os: macos-latest
-            platform: "macos"
-            arch: "arm64"
 
     steps:
     - uses: actions/checkout@v7
@@ -88,6 +90,12 @@ jobs:
       if: github.event.inputs.llvm_version
       run: |
         echo "${{ github.event.inputs.llvm_version }}.${{ github.event.inputs.wheel_version }}" > clang-tidy_version.txt
+        cat clang-tidy_version.txt
+
+    - name: Override LLVM version for fork pull_request CI
+      if: github.event_name == 'pull_request'
+      run: |
+        echo "23.1.8.0" > clang-tidy_version.txt
         cat clang-tidy_version.txt
 
     - name: Build wheels
@@ -117,6 +125,12 @@ jobs:
         if: github.event.inputs.llvm_version
         run: |
           echo "${{ github.event.inputs.llvm_version }}.${{ github.event.inputs.wheel_version }}" > clang-tidy_version.txt
+          cat clang-tidy_version.txt
+
+      - name: Override LLVM version for fork pull_request CI
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "23.1.8.0" > clang-tidy_version.txt
           cat clang-tidy_version.txt
       - name: Build SDist
         run: pipx run build --sdist
