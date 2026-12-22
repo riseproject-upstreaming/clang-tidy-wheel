@@ -1,6 +1,7 @@
 name: Build + Release Wheels
 
 on:
+  pull_request:
   push:
     tags:
       - 'v?[0-9]+.[0-9]+.[0-9]+'
@@ -27,6 +28,7 @@ jobs:
     timeout-minutes: ${{ matrix.os == 'ubuntu-24.04-riscv' && 1080 || 360 }}
 
     strategy:
+      fail-fast: false
       matrix:
         include:
           # Linux
@@ -97,6 +99,12 @@ jobs:
         echo "${{ github.event.inputs.llvm_version }}.${{ github.event.inputs.wheel_version }}" > clang-tidy_version.txt
         cat clang-tidy_version.txt
 
+    - name: Override LLVM version for fork pull_request CI
+      if: github.event_name == 'pull_request'
+      run: |
+        echo "23.1.8.0" > clang-tidy_version.txt
+        cat clang-tidy_version.txt
+
     - name: Build wheels
       uses: pypa/cibuildwheel@v4.3
       env:
@@ -124,6 +132,12 @@ jobs:
         if: github.event.inputs.llvm_version
         run: |
           echo "${{ github.event.inputs.llvm_version }}.${{ github.event.inputs.wheel_version }}" > clang-tidy_version.txt
+          cat clang-tidy_version.txt
+
+      - name: Override LLVM version for fork pull_request CI
+        if: github.event_name == 'pull_request'
+        run: |
+          echo "23.1.8.0" > clang-tidy_version.txt
           cat clang-tidy_version.txt
       - name: Build SDist
         run: pipx run build --sdist
